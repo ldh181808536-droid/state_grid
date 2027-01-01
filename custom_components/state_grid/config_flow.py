@@ -21,6 +21,7 @@ from .app_api import AppChannel
 from .const import DOMAIN
 from .data_client import StateGridDataClient
 from .utils.logger import LOGGER
+from .utils.store import async_load_from_store
 from .web_api import STORAGE_KEY_WEB_SESSION, WebChannel
 
 USER_HINT = (
@@ -116,11 +117,41 @@ class StateGridConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         # 短信那一步要跨步骤留住这几样：手机号、明文密码（只在内存里，用完就清）、codeKey
         self._pending: dict[str, str] = {}
 
+    async def async_step_bootstrap(self, user_input=None):
+        """已有 state_grid.config 凭据时直接重建条目，复用原 push_webhook_id。"""
+        if self._async_current_entries() or self.hass.data.get(DOMAIN):
+            return self.async_abort(reason="single_instance_allowed")
+        if user_input is not None:
+            config = await async_load_from_store(self.hass, "state_grid.config") or {}
+            phone = str(config.get("account") or "")
+            password = str(config.get("password") or "")
+            if not phone or len(password) != 32:
+                return self.async_abort(reason="cannot_connect")
+            data = {}
+            webhook_id = str(user_input.get("push_webhook_id") or "").strip()
+            if webhook_id:
+                data["push_webhook_id"] = webhook_id
+            dc = StateGridDataClient(hass=self.hass, config=config)
+            self.hass.data[DOMAIN] = dc
+            LOGGER.warning("[配置] 已复用 state_grid.config 凭据重建条目（无需重新登录）")
+            return self.async_create_entry(title=f"国家电网 - {phone}", data=data)
+        return self.async_show_form(
+            step_id="bootstrap",
+            data_schema=vol.Schema(
+                {vol.Optional("push_webhook_id", default=""): str}
+            ),
+        )
+
     async def async_step_user(self, user_input=None):
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
         if self.hass.data.get(DOMAIN):
             return self.async_abort(reason="single_instance_allowed")
+
+        if user_input is None:
+            stored = await async_load_from_store(self.hass, "state_grid.config") or {}
+            if stored.get("account") and len(str(stored.get("password") or "")) == 32:
+                return await self.async_step_bootstrap()
 
         errors: dict[str, str] = {}
         phone = ""

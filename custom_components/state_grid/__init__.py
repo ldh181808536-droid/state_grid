@@ -13,7 +13,7 @@ from .utils.store import async_load_from_store
 from .data_client import StateGridDataClient
 from .config_flow import StateGridConfigFlow
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BUTTON]
 CONF_PUSH_WEBHOOK = "push_webhook_id"
 
 
