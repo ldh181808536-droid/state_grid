@@ -44,6 +44,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             pass
 
     hass.data[DOMAIN] = data_client
+    if getattr(data_client, "coordinator", None) is None:
+        from .coordinator import StateGridCoordinator
+        data_client.coordinator = StateGridCoordinator(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_setup_push_webhook(hass, entry, data_client)
     return True

@@ -214,8 +214,10 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     data_client: StateGridDataClient = hass.data[DOMAIN]
-    coordinator = StateGridCoordinator(hass)
-    data_client.coordinator = coordinator
+    coordinator = getattr(data_client, "coordinator", None)
+    if not isinstance(coordinator, StateGridCoordinator):
+        coordinator = StateGridCoordinator(hass)
+        data_client.coordinator = coordinator
     await coordinator.async_config_entry_first_refresh()
     door_account_list = data_client.get_door_account_list()
     entities: list[StateGridSensor] = []
